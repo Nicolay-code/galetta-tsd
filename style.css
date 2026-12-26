@@ -1,0 +1,50 @@
+/* Предотвращение зума и выделения текста (фишки для создания эффекта нативного приложения) */
+body {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    touch-action: pan-y; /* Отключаем двойные тапы на масштабирование, но оставляем скролл */
+}
+
+/* Оставляем выделение для инпутов, если они будут */
+input, textarea {
+    -webkit-user-select: auto;
+    user-select: auto;
+}
+
+/* Safe areas для современных iPhone (челки/полосы снизу) */
+.pb-safe-area {
+    padding-bottom: env(safe-area-inset-bottom, 20px);
+}
+
+/* Красивый, неброский скроллбар для списка товаров */
+::-webkit-scrollbar {
+    width: 5px;
+}
+::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* Плавные появления */
+.animate-fade-in {
+    animation: fadeIn 0.4s ease-out;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Стилизация активного состояния аппаратных кнопок */
+button:active {
+    transform: scale(0.97);
+}
+.btn-input:active {
+    transform: scale(0.98);
+}

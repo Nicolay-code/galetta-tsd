@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>ТСД Инвентаризация</title>
+    <!-- Tailwind CSS для стилизации -->
+    <script src="tailwind.js"></script>
+    <!-- SheetJS (Core) для Excel/CSV парсинга на клиенте -->
+    <script src="xlsx.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-50 text-gray-800 font-sans antialiased h-screen flex flex-col overflow-hidden select-none">
+    
+    <!-- Шапка -->
+    <header class="bg-white shadow-sm px-4 py-2.5 flex justify-between items-center z-10 shrink-0 border-b border-gray-200">
+        <div class="flex items-center text-blue-600 opacity-80">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+        </div>
+        <button id="exportBtn" class="hidden bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white px-3 py-1.5 rounded-lg font-bold shadow-sm transition-colors text-xs uppercase tracking-wider">
+            Выгрузить
+        </button>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="flex-1 overflow-hidden relative w-full h-full flex flex-col pb-6">
+        
+        <!-- Стартовый Экран -->
+        <div id="startScreen" class="flex flex-col items-center justify-center h-full p-6 animate-fade-in overflow-y-auto">
+            <div class="bg-white p-8 rounded-3xl shadow-lg w-full max-w-sm text-center border border-gray-100 mb-safe-area mt-auto mb-auto">
+                <div class="bg-blue-50 w-24 h-24 mx-auto rounded-full flex items-center justify-center mb-6">
+                    <svg class="w-12 h-12 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                </div>
+                <h2 class="text-2xl font-bold mb-3 text-gray-800">Загрузка данных</h2>
+                <p class="text-gray-500 mb-6 text-sm leading-relaxed">
+                    Выберите файл инвентаризации <br/><b>(.csv или .xlsx)</b><br/>с колонками: Артикул, Номенклатура, Количество шт/кг
+                </p>
+
+                <div class="text-left mb-8">
+                    <label for="storeSelect" class="block text-sm font-bold text-gray-700 mb-2">Выберите магазин:</label>
+                    <div class="relative">
+                        <select id="storeSelect" class="block appearance-none w-full bg-gray-50 border border-gray-200 text-gray-800 font-semibold py-3 px-4 pr-8 rounded-xl leading-tight focus:outline-none focus:bg-white focus:border-blue-500 shadow-sm transition-colors text-[17px]">
+                            <option value="" disabled selected>— Магазин не выбран —</option>
+                            <option value="Северный">Северный</option>
+                            <option value="Красный">Красный</option>
+                            <option value="Совхозная">Совхозная</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
+                            <svg class="fill-current h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
+                        </div>
+                    </div>
+                </div>
+                
+                <input type="file" id="fileInput" accept=".csv, .xlsx, .xls" class="hidden">
+                <button id="triggerFileBtn" class="w-full bg-blue-600 active:bg-blue-800 text-white font-bold py-4 rounded-2xl shadow-lg transition-transform transform active:scale-95 text-lg">
+                    Загрузить файл
+                </button>
+            </div>
+        </div>
+
+        <!-- Экран списка (Пересчет) -->
+        <div id="listScreen" class="hidden flex flex-col h-full w-full absolute inset-0 bg-slate-50 z-10">
+            <!-- Панель управления (поиск, фильтр, прогресс) -->
+            <div class="bg-white px-4 pt-3 pb-4 shadow-sm border-b border-gray-200 z-10 shrink-0">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide">Прогресс: <span id="progressText" class="text-blue-600">0 / 0</span></div>
+                    <div class="text-xs font-bold text-gray-500"><span id="progressPercent">0</span>%</div>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-2 mb-4 overflow-hidden border border-slate-200/50">
+                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+                </div>
+                
+                <div class="flex gap-2 items-center">
+                    <div class="relative flex-1">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" /></svg>
+                        </div>
+                        <input type="text" id="searchInput" placeholder="Поиск по названию..." class="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl leading-5 bg-slate-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:bg-white focus:border-blue-500 sm:text-sm transition-colors outline-none shadow-sm">
+                    </div>
+                    <label class="flex items-center justify-center gap-2 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-2.5 rounded-xl shrink-0 select-none shadow-sm active:bg-slate-100 transition-colors">
+                        <input type="checkbox" id="unfilledFilter" class="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2">
+                        <span class="text-sm font-semibold text-gray-700 whitespace-nowrap">Только пустые</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Контейнер карточек -->
+            <div id="cardsContainer" class="flex-1 overflow-y-auto px-3 py-4 space-y-3 pb-[100px]-safe-area scroll-smooth">
+                <!-- Динамические карточки товаров будут здесь -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Numpad Модальное окно -->
+    <div id="numpadModal" class="fixed inset-0 bg-slate-900/60 z-50 flex flex-col justify-end hidden opacity-0 transition-opacity duration-300 backdrop-blur-sm">
+        <div class="bg-slate-50 rounded-t-[2rem] shadow-2xl p-5 w-full pb-safe-area flex flex-col transform translate-y-full transition-transform duration-300" id="numpadContainer">
+            
+            <div class="flex justify-between items-center mb-4 shrink-0 px-1 border-b border-gray-200 pb-3">
+                <h3 class="text-lg font-bold text-gray-800 truncate pr-4" id="numpadItemName">Наименование</h3>
+                <button id="numpadCloseBtn" class="text-gray-400 hover:text-gray-600 bg-gray-100 rounded-full p-2 active:bg-gray-200">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="mb-5 shrink-0 px-1">
+                <div class="bg-white border-2 border-slate-300 rounded-2xl py-5 px-4 text-center shadow-inner">
+                    <span class="text-2xl text-gray-400 font-bold mr-2">[</span>
+                    <span id="numpadDisplay" class="text-5xl font-mono font-bold tracking-wider text-gray-800"></span>
+                    <span class="text-2xl text-gray-400 font-bold ml-2">]</span>
+                </div>
+            </div>
+
+            <!-- Клавиатура -->
+            <div class="flex-1 grid grid-cols-3 gap-3 px-1">
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="1">[ 1 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="2">[ 2 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="3">[ 3 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="4">[ 4 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="5">[ 5 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="6">[ 6 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="7">[ 7 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="8">[ 8 ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="9">[ 9 ]</button>
+                <button id="numpadClear" class="text-xl font-bold bg-red-50 text-red-600 active:bg-red-200 rounded-2xl transition shadow py-4 border border-red-100">[ Стер ]</button>
+                <button class="numpad-key text-3xl font-bold bg-white active:bg-slate-200 rounded-2xl text-gray-800 transition shadow py-4 border border-gray-100" data-val="0">[ 0 ]</button>
+                <button id="numpadOk" class="text-2xl font-bold bg-amber-400 text-amber-900 active:bg-amber-500 rounded-2xl transition shadow-md py-4 shadow-amber-200/50 border border-amber-500">[ OK ]</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Всплывающее уведомление (Toast) -->
+    <div id="toast" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-2xl transition-all duration-300 opacity-0 pointer-events-none z-[100] text-sm font-semibold tracking-wide whitespace-nowrap">
+    </div>
+
+    <!-- Общий лоадер -->
+    <div id="loader" class="fixed inset-0 bg-white/80 backdrop-blur-sm z-[200] flex flex-col items-center justify-center hidden">
+        <div class="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mb-4"></div>
+        <p class="text-gray-700 font-bold">Отработка данных...</p>
+    </div>
+
+    <!-- Модальное окно для имени файла -->
+    <div id="exportNameModal" class="fixed inset-0 bg-slate-900/60 z-[150] flex flex-col items-center justify-center hidden opacity-0 transition-opacity duration-300 backdrop-blur-sm px-4">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 w-full max-w-sm transform scale-95 transition-transform duration-300" id="exportNameContainer">
+            <h3 class="text-xl font-bold text-gray-800 mb-3">Название файла</h3>
+            <p class="text-gray-500 text-sm mb-4">Выберите имя файла перед отправкой:</p>
+            <input type="text" id="exportNameInput" class="w-full border border-gray-300 text-center rounded-xl p-3 bg-gray-50 text-gray-800 text-[16px] focus:outline-none focus:border-blue-500 transition-colors mb-4">
+            
+            <div class="flex gap-3">
+                <button id="exportNameCancel" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">Отмена</button>
+                <button id="exportNameOk" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-colors">ОК</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Обновленная Модалка восстановления сессии -->
+    <div id="restoreModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300 backdrop-blur-sm">
+        <div class="bg-white rounded-[2rem] w-[90%] max-w-sm p-6 shadow-2xl transform scale-95 transition-transform duration-300" id="restoreContainer">
+            <div class="mb-5 text-center mt-2">
+                <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Восстановление данных</h3>
+                <p class="text-[15px] leading-relaxed text-gray-500" id="restoreModalText">Найдена незаконченная инвентаризация по магазину X. Продолжить?</p>
+            </div>
+            <div class="flex flex-col gap-3">
+                <button id="restoreYesBtn" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg rounded-xl shadow-md transition-colors active:scale-95 transform">Восстановить и продолжить</button>
+                <button id="restoreNoBtn" class="w-full py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl transition-colors active:scale-95 transform">Нет, начать всё заново</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
